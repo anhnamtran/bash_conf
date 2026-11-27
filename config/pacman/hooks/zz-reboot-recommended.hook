@@ -1,0 +1,29 @@
+# Says which upgraded packages make a reboot worthwhile.
+# Named zz- so it runs after every other hook: alpm merges all HookDirs
+# and runs hooks sorted by filename. Filtering lives in reboot-recommended.sh.
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = linux
+Target = linux-lts
+Target = linux-zen
+Target = linux-hardened
+Target = linux-rt
+Target = linux-rt-lts
+Target = linux-firmware*
+Target = amd-ucode
+Target = intel-ucode
+Target = nvidia-open
+Target = nvidia-open-lts
+Target = nvidia-open-dkms
+Target = nvidia-*xx-dkms
+Target = nvidia-utils
+Target = mesa
+Target = systemd
+Target = xorg-server
+
+[Action]
+Description = Checking whether a reboot is recommended...
+When = PostTransaction
+NeedsTargets
+Exec = /bin/sh /home/andrew_nt/config/pacman/hooks/reboot-recommended.sh
