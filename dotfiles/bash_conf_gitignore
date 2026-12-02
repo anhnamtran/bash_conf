@@ -236,6 +236,8 @@ config/nvim/spell/
 config/obs-studio/
 config/obsdian-html
 config/op/
+config/pacman/hooks/reboot-recommended.sh
+config/pacman/hooks/zz-reboot-recommended.hook
 config/pavucontrol.ini
 config/pulse/
 config/qBittorrent/
