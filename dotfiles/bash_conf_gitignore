@@ -142,7 +142,6 @@
 *.log.*
 *.patch
 *.png
-bin/downtimeMonitor/*.txt
 bin/rust*
 config/**/EOS*.conf
 config/**/zoom*.conf
