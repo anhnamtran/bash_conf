@@ -1,0 +1,72 @@
+#!/bin/bash
+# vidcat: merge video files into one MP4, normalizing size/fps/audio so any
+# mix of inputs works. Clips without audio get silence of matching length.
+#
+# Usage: vidcat [-o out.mp4] [-s 1920x1080] [-r 30] [-q 18] in1 in2 [in3 ...]
+
+set -euo pipefail
+
+OUT="merged.mp4"
+SIZE="1920x1080"
+FPS=30
+CRF=18
+
+usage() {
+    echo "Usage: $(basename "$0") [-o out.mp4] [-s WxH] [-r fps] [-q crf] in1 in2 [...]" >&2
+    exit 1
+}
+
+while getopts "o:s:r:q:h" opt; do
+    case "$opt" in
+        o) OUT="$OPTARG" ;;
+        s) SIZE="$OPTARG" ;;
+        r) FPS="$OPTARG" ;;
+        q) CRF="$OPTARG" ;;
+        *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ $# -ge 2 ] || usage
+
+W="${SIZE%x*}"
+H="${SIZE#*x}"
+
+inputs=()
+filters=""
+pairs=""
+args=("$@")
+n=${#args[@]}
+extra=$n   # index of the next synthetic silent-audio input
+
+for ((i = 0; i < n; i++)); do
+    f="${args[i]}"
+    [ -f "$f" ] || { echo "vidcat: no such file: $f" >&2; exit 1; }
+    inputs+=(-i "$f")
+done
+
+silent=()
+for ((i = 0; i < n; i++)); do
+    f="${args[i]}"
+    filters+="[$i:v]scale=$W:$H:force_original_aspect_ratio=decrease,pad=$W:$H:-1:-1,setsar=1,fps=$FPS,format=yuv420p[v$i];"
+
+    if [ -n "$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "$f")" ]; then
+        asrc="$i:a"
+    else
+        dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")
+        silent+=(-f lavfi -t "$dur" -i anullsrc=r=48000:cl=stereo)
+        asrc="$extra:a"
+        extra=$((extra + 1))
+    fi
+    filters+="[$asrc]aformat=sample_rates=48000:channel_layouts=stereo[a$i];"
+    pairs+="[v$i][a$i]"
+done
+
+filters+="${pairs}concat=n=$n:v=1:a=1[v][a]"
+
+ffmpeg -hide_banner "${inputs[@]}" "${silent[@]}" \
+    -filter_complex "$filters" \
+    -map "[v]" -map "[a]" \
+    -c:v libx264 -crf "$CRF" -preset medium \
+    -c:a aac -b:a 192k \
+    -movflags +faststart \
+    "$OUT"
