@@ -12,4 +12,42 @@ if [ ${#CHKAUR} -gt 0 ]; then
 fi
 
 CHK=$(echo "${CHK}" | sort | uniq)
-echo "${CHK}" | bat
+
+# --- Reboot / re-login classification ---------------------------------------
+# REBOOT: kernel, firmware, microcode, GPU driver/module, init, libc, initramfs
+REBOOT_RE='^(linux(-lts|-zen|-hardened)?(-headers)?|linux-firmware.*|.*-ucode|nvidia.*|lib32-nvidia-utils|.*-dkms|systemd(-libs|-sysvcompat)?|glibc|lib32-glibc|dbus(-broker.*)?|mkinitcpio.*|dracut|cryptsetup|lvm2|grub|egl-.*)$'
+# RELOGIN: graphics stack / session / audio — restart X session (or service)
+RELOGIN_RE='^(mesa|lib32-mesa|vulkan-.*|xorg-server.*|i3-wm|polybar.*|picom.*|pipewire.*|wireplumber|qt[56]-base|gtk[34]|xdg-desktop-portal.*)$'
+
+strip_ansi() { sed 's/\x1b\[[0-9;]*m//g'; }
+
+# Packages whose installed files live in kernel/firmware/boot paths → reboot
+# (catches anything not covered by the name lists above)
+PKGS=$(echo "${CHK}" | strip_ansi | awk 'NF{print $1}')
+FILE_REBOOT=$(pacman -Ql ${PKGS} 2>/dev/null \
+  | awk '$2 ~ "^/(usr/lib/modules|usr/lib/firmware|boot)/" && $2 !~ "/$" {print $1}' | sort -u)
+
+RED=$'\e[1;31m'; YEL=$'\e[1;33m'; RST=$'\e[0m'
+NREBOOT=0; NRELOGIN=0
+OUT=""
+while IFS= read -r line; do
+  [ -z "$line" ] && continue
+  pkg=$(echo "$line" | strip_ansi | awk '{print $1}')
+  tag=""
+  if [[ $pkg =~ $REBOOT_RE ]] || grep -qxF "$pkg" <<<"$FILE_REBOOT"; then
+    tag="  ${RED}⟳ reboot${RST}"; ((NREBOOT++))
+  elif [[ $pkg =~ $RELOGIN_RE ]]; then
+    tag="  ${YEL}↻ relogin${RST}"; ((NRELOGIN++))
+  fi
+  OUT+="${line}${tag}"$'\n'
+done <<<"${CHK}"
+
+if ((NREBOOT)); then
+  OUT+=$'\n'"${RED}${NREBOOT} package(s) need a reboot${RST}"$'\n'
+elif ((NRELOGIN)); then
+  OUT+=$'\n'"${YEL}${NRELOGIN} package(s) need a session restart${RST}"$'\n'
+else
+  OUT+=$'\n'"No reboot needed"$'\n'
+fi
+
+printf '%s' "${OUT}" | bat
