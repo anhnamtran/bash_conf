@@ -19,3 +19,7 @@
 	defaultBranch = main
 [pull]
 	rebase = false
+[fetch]
+	writeCommitGraph = true
+[submodule]
+	fetchJobs = 0
