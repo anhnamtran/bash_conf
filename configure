@@ -8,9 +8,13 @@ if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
   exit 1
 fi
 
+# An empty directory makes "$dir"/* expand to nothing instead of a literal '*'.
+shopt -s nullglob
+
 # If a file is provided, source it first.
 if [ -n "$2" ] && [ -f "$2" ]; then
   echo "Sourcing $2."
+  # shellcheck source=/dev/null
   . "$2"
 fi
 
@@ -26,7 +30,7 @@ declare -A CONFIGS=(
   # Install .config directories.
   ["INSTALL_CONFIGS"]="${CONFIGS_INSTALL_CONFIGS:-true}"
   # Install dotfiles.
-  ["INSTALL_DOT_FILES"]="${CONFIGS_INSTALL_DOT:-true}"
+  ["INSTALL_DOT_FILES"]="${CONFIGS_INSTALL_DOT_FILES:-true}"
   ["INSTALL_THEMES"]="${CONFIGS_INSTALL_THEMES:-true}"
   ["INSTALL_ICONS"]="${CONFIGS_INSTALL_ICONS:-true}"
 
@@ -39,7 +43,7 @@ declare -A CONFIGS=(
 )
 
 err() {
-  >&2 echo -e "\033[00;31m$@\033[00m"
+  >&2 echo -e "\033[00;31m$*\033[00m"
   return 1
 }
 
@@ -57,15 +61,13 @@ backup() {
   local SOURCE="$1"
   local DESTINATION="$2"
 
-  # There's a possibilty that a symlink already exists, in which case, copy
-  # the symlink before deleting it.
-  if [ -f "$SOURCE" ]; then
-    echo "Backing up $SOURCE (regular)."
+  # Check -L first: -e follows symlinks, so it is false for a dangling one.
+  # mv moves a symlink itself, not its target, so one branch covers files,
+  # directories and symlinks. Without this, ln -s into an existing directory
+  # would create the link inside it instead of replacing it.
+  if [ -L "$SOURCE" ] || [ -e "$SOURCE" ]; then
+    echo "Backing up $SOURCE."
     mv "$SOURCE" "$DESTINATION"
-  elif [ -L "$DST_DIR/$file" ]; then
-    echo "Backing up $SOURCE (symlink)."
-    cp -P "$SOURCE" "$DESTINATION"
-    rm "$SOURCE"
   fi
 }
 
@@ -87,11 +89,13 @@ configure_INSTALL_PACKAGES() {
 # This assumes the package manager is yay.
 configure_INSTALL_AUR() {
   # Install yay if it's not already installed.
-  type yay 2>&1 >/dev/null || {
-    git clone https://aur.archlinux.org/yay.git
-    cd yay
-    makepkg -si
-  }
+  type yay >/dev/null 2>&1 || (
+    local build_dir
+    build_dir="$(mktemp -d)" &&
+      git clone https://aur.archlinux.org/yay.git "$build_dir/yay" &&
+      cd "$build_dir/yay" &&
+      makepkg -si
+  ) || return 1
   yay -S --needed - < "${CONFIGS["ROOT"]}/aur-pac-list"
 }
 
@@ -106,7 +110,8 @@ configure_INSTALL_CONFIGS() {
     mkdir -p "$DST_DIR"
   fi
 
-  for dir in $(ls "$SRC_DIR"); do
+  for path in "$SRC_DIR"/*; do
+    local dir="${path##*/}"
     # Special cases for some config folders. Some needs to just go to ROOT
     # instead of .config
     case $dir in
@@ -135,8 +140,9 @@ configure_INSTALL_DOT_FILES() {
     mkdir -p "$DST_DIR"
   fi
 
-  for file in $(ls "$SRC_DIR"); do
-    backup "$DST_DIR/.$file" "$BACKUP_DIR/$files"
+  for path in "$SRC_DIR"/*; do
+    local file="${path##*/}"
+    backup "$DST_DIR/.$file" "$BACKUP_DIR/$file"
     ln -s "$SRC_DIR/$file" "$DST_DIR/.$file"
   done
 }
@@ -153,7 +159,8 @@ configure_INSTALL_THEMES() {
     mkdir -p "$DST_DIR"
   fi
 
-  for theme in $(ls "$SRC_DIR"); do
+  for path in "$SRC_DIR"/*; do
+    local theme="${path##*/}"
     backup "$DST_DIR/$theme" "$BACKUP_DIR/$theme"
     ln -s "$SRC_DIR/$theme" "$DST_DIR/$theme"
   done
@@ -171,7 +178,8 @@ configure_INSTALL_ICONS() {
     mkdir -p "$DST_DIR"
   fi
 
-  for icons in $(ls "$SRC_DIR"); do
+  for path in "$SRC_DIR"/*; do
+    local icons="${path##*/}"
     backup "$DST_DIR/$icons" "$BACKUP_DIR/$icons"
     ln -s "$SRC_DIR/$icons" "$DST_DIR/$icons"
   done
@@ -182,29 +190,32 @@ do_configure() {
   show_vars
 
   git init --bare "${CONFIGS["GIT_DIR"]}"
-  echo "Initialized Git tracking for ${CONFIGS["ROOT"]}.\
-    Git directory is ${CONFIGS["GIT_DIR"]}."
+  echo "Initialized Git tracking for ${CONFIGS["ROOT"]}." \
+    "Git directory is ${CONFIGS["GIT_DIR"]}."
 
   echo "Adding configuration remote to track: ${CONFIGS["REMOTE"]}"
   configs remote add origin "${CONFIGS["REMOTE"]}"
   configs pull origin master
   configs checkout -b "${CONFIGS["GIT_BRANCH_NAME"]}"
 
-  for var in ${!CONFIGS[@]}; do
-    if [[ $var = INSTALL_* ]]; then
-      if [[ ${CONFIGS[$var]} == "true" ]]; then
-        "configure_$var"
-        echo "Finished ${var}."
-      else
-        echo "Skipped ${var}."
-      fi
+  # Associative arrays have no defined order, so list the steps explicitly:
+  # native packages must come before AUR ones (yay needs git and base-devel).
+  local var
+  for var in INSTALL_PACKAGES INSTALL_AUR INSTALL_CONFIGS INSTALL_DOT_FILES \
+             INSTALL_THEMES INSTALL_ICONS; do
+    if [[ ${CONFIGS[$var]} == "true" ]]; then
+      "configure_$var"
+      echo "Finished ${var}."
+    else
+      echo "Skipped ${var}."
     fi
   done
 
-  if [[ -f ${CONFIGS['ROOt']}/dotfiles/bash_conf_gitignore ]]; then
-    configs config --local core.excludesFile ${CONFIGS['ROOT']}/dotfiles/bash_conf_gitignore
+  if [[ -f ${CONFIGS['ROOT']}/dotfiles/bash_conf_gitignore ]]; then
+    configs config --local core.excludesFile "${CONFIGS['ROOT']}/dotfiles/bash_conf_gitignore"
   fi
-  if (ssh -T git@github.com | grep -q success); then
+  # ssh -T prints its greeting on stderr, so it has to be redirected for grep.
+  if ssh -T git@github.com 2>&1 | grep -q success; then
     configs push -u origin "${CONFIGS["GIT_BRANCH_NAME"]}"
   fi
   echo "Configuration installation complete. A reboot might be required."
@@ -218,6 +229,7 @@ case $1 in
     do_configure
     ;;
   *)
-    err "Unrecognized argument: '$arg'"
+    err "Unrecognized argument: '$1'"
     show_help
+    exit 1
 esac

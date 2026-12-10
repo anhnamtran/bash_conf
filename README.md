@@ -17,13 +17,14 @@ Variables:
 - `CONFIGS_INSTALL_CONFIGS`: whether or not to install `.config` directories.
 - `CONFIGS_INSTALL_DOT_FILES`: whether or not to install `.*` files.
 - `CONFIGS_INSTALL_THEMES`: whether or not to install `.themes` directories.
+- `CONFIGS_INSTALL_ICONS`: whether or not to install `.icons` directories.
 - `CONFIGS_REMOTE`: the remote Git repository to pull from.
   - The repository must have the following structure:
   ```
   ./
   |__bin/
   |  |__...
-  |__configs/
+  |__config/
   |  |__vim/
   |  |  |__...
   |  |__i3/
