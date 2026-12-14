@@ -15,6 +15,6 @@ dir="$HOME/.config/rofi/launchers/type-1"
 theme='style-5'
 
 ## Run
-rofi -monitor -1 \
+rofi -monitor "${ROFI_MONITOR:--1}" \
     -show drun \
     -theme ${dir}/${theme}.rasi

@@ -28,7 +28,7 @@ no=' No'
 
 # Rofi CMD
 rofi_cmd() {
-	rofi -monitor -1 \
+	rofi -monitor "${ROFI_MONITOR:--1}" \
     -dmenu \
 		-p "$host" \
 		-mesg "Uptime: $uptime" \
@@ -37,8 +37,8 @@ rofi_cmd() {
 
 # Confirmation CMD
 confirm_cmd() {
-	rofi -monitor -1 \
-    -theme-str 'window {location: center; anchor: center; fullscreen: false; width: 300px;}' \
+	rofi -monitor "${ROFI_MONITOR:--1}" \
+    -theme-str 'window {fullscreen: false; width: 300px;}' \
 		-theme-str 'mainbox {children: [ "message", "listview" ];}' \
 		-theme-str 'listview {columns: 2; lines: 1;}' \
 		-theme-str 'element-text {horizontal-align: 0.5;}' \
