@@ -344,6 +344,12 @@ exec --no-startup-id ibus-daemon --xim -d
 exec --no-startup-id /usr/lib/mate-polkit/polkit-mate-authentication-agent-1
 exec --no-startup-id veracrypt --background-task
 exec --no-startup-id blueman-applet
+# colord <-> X bridge: registers monitors and sets _ICC_PROFILE for darktable.
+# -e builds a default profile from each monitor's EDID (~/.local/share/icc).
+# Applying a profile without VCGT resets the gamma ramps, but redshift
+# re-applies its ramps every 5 s, so they coexist. Keep this above redshift
+# so a future measured (VCGT) profile loads first.
+exec --no-startup-id xiccd -e
 # needed for redshift
 exec --no-startup-id /usr/lib/geoclue-2.0/demos/agent
 exec --no-startup-id redshift
