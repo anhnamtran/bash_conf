@@ -194,8 +194,8 @@ bindsym $mod+Shift+r restart
 set $default_gaps_inner 10
 set $default_gaps_outer 0
 # polybar floats (override-redirect), so i3 doesn't reserve its space:
-# offset-y 8 + height 25
-set $default_gaps_top 33
+# offset-y 8 + height 28
+set $default_gaps_top 36
 
 gaps inner $default_gaps_inner
 gaps outer $default_gaps_outer
