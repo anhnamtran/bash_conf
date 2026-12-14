@@ -6,13 +6,15 @@ set $mod Mod4
 hide_edge_borders none
 focus_follows_mouse no
 mouse_warping none
-default_border pixel 1
+default_border pixel 2
 default_floating_border normal
 
 # Colors
 # class                 border  backgr. text    indicator child_border
-client.focused          #98c379 #282C34 #abb2bf #98c379   #98c379
+client.focused          #98c379 #282C34 #abb2bf #61afef   #98c379
 client.unfocused        #4b5263 #282C34 #4b5263 #4b5263   #4b5263
+client.focused_inactive #5c6370 #282C34 #abb2bf #5c6370   #5c6370
+client.urgent           #e06c75 #282C34 #e06c75 #e06c75   #e06c75
 
 floating_minimum_size 500 x 500
 font xft:Iosevka 5
@@ -25,7 +27,7 @@ floating_modifier $mod
 # Keybindings
 ################################################################################
 bindsym $mod+0 border none
-bindsym $mod+p border pixel 1
+bindsym $mod+p border pixel 2
 bindsym $mod+n border normal
 
 bindsym $mod+Return exec --no-startup-id kitty $HOME/bin/mux
@@ -194,9 +196,13 @@ bindsym $mod+Shift+r restart
 ################################################################################
 set $default_gaps_inner 10
 set $default_gaps_outer 0
+# polybar floats (override-redirect), so i3 doesn't reserve its space:
+# offset-y 10 + height 50
+set $default_gaps_top 60
 
 gaps inner $default_gaps_inner
 gaps outer $default_gaps_outer
+gaps top $default_gaps_top
 
 # Press $mod+Shift+g to enter the gap mode. Choose o or i for modifying outer/inner gaps. Press one of + / - (in-/decrement for current workspace) or 0 (remove gaps for current workspace). If you also press Shift with these keys, the change will be global for all workspaces.
 set $mode_gaps Gaps: (o) outer, (i) inner, (r) reset
@@ -207,7 +213,7 @@ bindsym $mod+Shift+g mode "$mode_gaps"
 mode "$mode_gaps" {
         bindsym o      mode "$mode_gaps_outer"
         bindsym i      mode "$mode_gaps_inner"
-        bindsym r      gaps inner all set $default_gaps_inner, gaps outer all set $default_gaps_outer, mode "default"
+        bindsym r      gaps inner all set $default_gaps_inner, gaps outer all set $default_gaps_outer, gaps top all set $default_gaps_top, mode "default"
         bindsym Return mode "default"
         bindsym Escape mode "default"
 }
@@ -226,11 +232,11 @@ mode "$mode_gaps_inner" {
 mode "$mode_gaps_outer" {
         bindsym plus  gaps outer current plus 5
         bindsym minus gaps outer current minus 5
-        bindsym 0     gaps outer current set 0
+        bindsym 0     gaps outer current set 0, gaps top current set $default_gaps_top
 
         bindsym Shift+plus  gaps outer all plus 5
         bindsym Shift+minus gaps outer all minus 5
-        bindsym Shift+0     gaps outer all set 0
+        bindsym Shift+0     gaps outer all set 0, gaps top all set $default_gaps_top
 
         bindsym Return mode "default"
         bindsym Escape mode "default"
@@ -341,7 +347,7 @@ assign [class="dev.zed.Zed"] $ws_dev
 ################################################################################
 ## apps hidden on startup ##
 exec --no-startup-id unclutter
-# exec --no-startup-id picom
+exec --no-startup-id picom -b
 exec --no-startup-id ibus-daemon --xim -d
 exec --no-startup-id /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
 exec --no-startup-id /usr/bin/inSync
