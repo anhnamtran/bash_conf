@@ -21,13 +21,13 @@ window {
     /* properties for window widget */
     transparency:                "real";
     /* drop down under the right end of the bar (tray toggle): bar ends 10px
-       from the screen edge; bar bottom 33 + 10px gap, like i3's windows */
+       from the screen edge; bar bottom 36 + 10px gap, like i3's windows */
     location:                    northeast;
     anchor:                      northeast;
     fullscreen:                  false;
     width:                       400px;
     x-offset:                    -10px;
-    y-offset:                    43px;
+    y-offset:                    46px;
 
     /* properties for all widgets */
     enabled:                     true;

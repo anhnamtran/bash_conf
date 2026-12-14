@@ -54,13 +54,13 @@ configuration {
 window {
     /* properties for window widget */
     transparency:                "real";
-    /* drop down from the bar: bar bottom 33 + 10px gap, like i3's windows */
+    /* drop down from the bar: bar bottom 36 + 10px gap, like i3's windows */
     location:                    north;
     anchor:                      north;
     fullscreen:                  false;
     width:                       600px;
     x-offset:                    0px;
-    y-offset:                    43px;
+    y-offset:                    46px;
 
     /* properties for all widgets */
     enabled:                     true;
