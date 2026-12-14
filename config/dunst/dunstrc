@@ -47,8 +47,8 @@
 
     # Offset from the origin
     # line up with polybar: 10px from the right edge, top level with i3's
-    # windows (y=43); dunst draws 2px below the offset, measured, hence 41
-    offset = (10, 41)
+    # windows (y=46); dunst draws 2px below the offset, measured, hence 44
+    offset = (10, 44)
 
     # Scale factor. It is auto-detected if value is 0.
     scale = 0
