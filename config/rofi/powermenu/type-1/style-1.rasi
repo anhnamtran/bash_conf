@@ -20,22 +20,26 @@ configuration {
 window {
     /* properties for window widget */
     transparency:                "real";
-    location:                    center;
-    anchor:                      center;
+    /* drop down under the right end of the bar (tray toggle): bar ends 10px
+       from the screen edge; bar bottom 60 + 10px gap, like i3's windows */
+    location:                    northeast;
+    anchor:                      northeast;
     fullscreen:                  false;
     width:                       600px;
-    x-offset:                    0px;
-    y-offset:                    0px;
+    x-offset:                    -10px;
+    y-offset:                    70px;
 
     /* properties for all widgets */
     enabled:                     true;
     margin:                      0px;
     padding:                     0px;
-    border:                      0px solid;
-    border-radius:               12px;
-    border-color:                @selected;
+    /* 2px blue frame, same as the clock pill and the selected row */
+    border:                      2px solid;
+    border-radius:               10px;
+    border-color:                #61AFEF;
     cursor:                      "default";
-    background-color:            @background;
+    /* frosted glass: #21252B at 80%; picom blurs what's behind */
+    background-color:            #21252BCC;
 }
 
 /*****----- Main Box -----*****/

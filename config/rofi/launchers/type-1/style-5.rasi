@@ -26,10 +26,11 @@ configuration {
 * {
     border-colour:               var(selected);
     handle-colour:               var(selected);
-    background-colour:           var(background);
+    /* frosted glass: #21252B at 80%; picom blurs what's behind */
+    background-colour:           #21252BCC;
     foreground-colour:           var(foreground);
     alternate-background:        var(background-alt);
-    normal-background:           var(background);
+    normal-background:           transparent;
     normal-foreground:           var(foreground);
     urgent-background:           var(urgent);
     urgent-foreground:           var(background);
@@ -41,7 +42,7 @@ configuration {
     selected-urgent-foreground:  var(background);
     selected-active-background:  var(urgent);
     selected-active-foreground:  var(background);
-    alternate-normal-background: var(background);
+    alternate-normal-background: transparent;
     alternate-normal-foreground: var(foreground);
     alternate-urgent-background: var(urgent);
     alternate-urgent-foreground: var(background);
@@ -53,20 +54,22 @@ configuration {
 window {
     /* properties for window widget */
     transparency:                "real";
-    location:                    center;
-    anchor:                      center;
+    /* drop down from the bar: bar bottom 60 + 10px gap, like i3's windows */
+    location:                    north;
+    anchor:                      north;
     fullscreen:                  false;
     width:                       950px;
     x-offset:                    0px;
-    y-offset:                    0px;
+    y-offset:                    70px;
 
     /* properties for all widgets */
     enabled:                     true;
     margin:                      0px;
     padding:                     0px;
-    border:                      0px solid;
+    /* 2px blue frame, same as the clock pill and the selected row */
+    border:                      2px solid;
     border-radius:               10px;
-    border-color:                @border-colour;
+    border-color:                #61AFEF;
     cursor:                      "default";
     /* Backgroud Colors */
     background-color:            @background-colour;
@@ -116,6 +119,7 @@ textbox-prompt-colon {
     enabled:                     true;
     padding:                     5px 0px;
     expand:                      false;
+    font:                        "Symbols Nerd Font Mono 24";
     str:                         "";
     background-color:            inherit;
     text-color:                  inherit;
@@ -261,7 +265,8 @@ mode-switcher{
     text-color:                  @foreground-colour;
 }
 button {
-    padding:                     5px 10px;
+    font:                        "Symbols Nerd Font Mono 22";
+    padding:                     5px 12px;
     border:                      0px solid;
     border-radius:               10px;
     border-color:                @border-colour;

@@ -7,9 +7,10 @@
  **/
 
 * {
-    background:     #1E2127FF;
-    background-alt: #282B31FF;
-    foreground:     #FFFFFFFF;
+    /* match polybar/dunst (#21252B) and the One Dark text colour */
+    background:     #21252BFF;
+    background-alt: #282C34FF;
+    foreground:     #ABB2BFFF;
     selected:       #61AFEFFF;
     active:         #98C379FF;
     urgent:         #E06C75FF;
