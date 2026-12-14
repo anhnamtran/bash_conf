@@ -350,8 +350,6 @@ exec --no-startup-id blueman-applet
 # re-applies its ramps every 5 s, so they coexist. Keep this above redshift
 # so a future measured (VCGT) profile loads first.
 exec --no-startup-id xiccd -e
-# needed for redshift
-exec --no-startup-id /usr/lib/geoclue-2.0/demos/agent
 exec --no-startup-id redshift
 exec --no-startup-id 1password --silent
 exec --no-startup-id /usr/bin/kdeconnectd
