@@ -37,16 +37,18 @@
     # dynamic width from 0 to 300
     # width = (0, 300)
     # constant width of 300
-    width = (300,500)
+    width = (300, 500)
 
     # The maximum height of a single notification, excluding the frame.
-    height = 500
+    height = (0, 500)
 
     # Position the notification in the top right corner
     origin = top-right
 
     # Offset from the origin
-    offset = 30x30
+    # line up with polybar: 10px from the right edge, top level with i3's
+    # windows (y=70); dunst scales offset by Xft.dpi/96 (1.2x at 115.2dpi)
+    offset = (8, 58)
 
     # Scale factor. It is auto-detected if value is 0.
     scale = 0
@@ -80,7 +82,7 @@
     # The transparency of the window.  Range: [0; 100].
     # This option will only work if a compositing window manager is
     # present (e.g. xcompmgr, compiz, etc.).
-    transparency = 0
+    transparency = 1
 
     # Draw a line of "separator_height" pixel height between two
     # notifications.
@@ -98,10 +100,16 @@
 
     # Defines width in pixels of frame around the notification window.
     # Set to 0 to disable.
-    frame_width = 3
+    frame_width = 2
 
     # Defines color of the frame around the notification window.
-    frame_color = "#abb2bf"
+    frame_color = "#4B5263"
+
+    # Size of gap to display between notifications - requires a compositor.
+    # If value is greater than 0, separator_height will be ignored and a border
+    # of size frame_width will be drawn around each notification instead.
+    # Click events on gaps do not currently propagate to applications below.
+    gap_size = 6
 
     # Define a color for the separator.
     # possible values are:
@@ -314,14 +322,14 @@
 [urgency_low]
     # IMPORTANT: colors have to be defined in quotation marks.
     # Otherwise the "#" and following would be interpreted as a comment.
-    background = "#282C34"
+    background = "#21252B"
     foreground = "#abb2bf"
     timeout = 10
     # Icon for notifications with low urgency, uncomment to enable
     #icon = /path/to/icon
 
 [urgency_normal]
-    background = "#282C34"
+    background = "#21252B"
     foreground = "#abb2bf"
     timeout = 10
     # Icon for notifications with normal urgency, uncomment to enable
@@ -330,8 +338,8 @@
 [urgency_critical]
     background = "#e06c75"
     foreground = "#282C34"
-    frame_color = "#ff0000"
-    timeout = 0
+    frame_color = "#BE5046"
+    timeout = 120
     # Icon for notifications with critical urgency, uncomment to enable
     #icon = /path/to/icon
 
