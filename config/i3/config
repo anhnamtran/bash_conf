@@ -356,7 +356,7 @@ exec --no-startup-id /usr/bin/kdeconnectd
 exec --no-startup-id /usr/bin/kdeconnect-indicator
 # enable caffeine to prevent sleep lock during fullscreened videos
 exec --no-startup-id /usr/bin/xfce4-power-manager --daemon
-exec --no-startup-id /usr/bin/caffeine
+exec --no-startup-id /usr/bin/caffeine start --pulseaudio
 
 ## apps not hidden on startup ##
 exec --no-startup-id /usr/bin/obsidian
