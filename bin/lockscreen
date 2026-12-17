@@ -1,0 +1,74 @@
+#!/bin/bash
+# Lock the screen: harbour photo (from lockscreen-render) + clock + equalizer bar.
+# Run by xss-lock (-l); ~/bin/lock triggers it through `xset s activate`.
+# Sleep handoff follows /usr/share/doc/xss-lock/transfer-sleep-lock-i3lock.sh.
+# Design: ~/docs/lockscreen-design.md
+set -u
+
+cache=${LOCKSCREEN_CACHE:-$HOME/.cache/lockscreen}
+render=${LOCKSCREEN_RENDER:-$HOME/bin/lockscreen-render}
+image=$cache/lock.png
+
+[[ -f $image ]] || "$render" >/dev/null 2>&1
+
+# i3lock-color 2.13.c.5 (source, not its man page): -S 0 = every screen, -S N = Nth xinerama
+# head counting from 1. Positions are absolute root coordinates, so each adds the head's x/y.
+args=(
+    -S 1 --indicator
+    --bar-indicator --bar-pos="x+w*0.22:y+h*0.33" --bar-total-width=420 --bar-count=70
+    --bar-max-height=24 --bar-step=4 --bar-base-width=2 --bar-direction=1 --bar-color=ffffff80
+    --keyhl-color=ffffffff --bshl-color=e06c75ff
+    --ringver-color=98c379ff --ringwrong-color=e06c75ff
+    --clock --force-clock
+    --time-str=%H:%M --time-pos="x+w*0.22:y+h*0.25" --time-align=1
+    --time-font="Iosevka:style=Light" --time-size=150 --time-color=ffffffff
+    --date-str="%a · %B %d" --date-pos="x+w*0.22:y+h*0.30" --date-align=1
+    --date-font="Iosevka:style=Regular" --date-size=28 --date-color=ffffffff
+    --verif-text="" --wrong-text="" --noinput-text=""
+    --pass-media-keys --pass-screen-keys --pass-volume-keys --pass-power-keys
+)
+# Never fail open: without an image, lock on a solid One Dark background.
+if [[ -f $image ]]; then
+    args=(-i "$image" "${args[@]}")
+else
+    args=(-c 282c34 "${args[@]}")
+fi
+
+# pre-lock: pause notifications, remembering whether they already were
+was_paused=$(dunstctl is-paused 2>/dev/null || echo false)
+dunstctl set-paused true 2>/dev/null
+
+# If the styled lock can't start (bad argument, keyboard grab refused), never fail open:
+# lock again with nothing but a solid color, and say so.
+fallback=(-c 282c34)
+warn() { notify-send -u critical "Lock screen" "i3lock failed to start (exit $1); locked with the plain fallback"; }
+
+if [[ -e /dev/fd/${XSS_SLEEP_LOCK_FD:--1} ]]; then
+    # Going to sleep: let i3lock fork once locked, then release the delay lock.
+    # i3lock gets neither the fd nor the variable: i3lock-color close()s the fd number named in
+    # XSS_SLEEP_LOCK_FD itself, and in its process that number may be its own X connection.
+    kill_i3lock() { pkill -xu "$EUID" "$@" i3lock; }
+    trap kill_i3lock TERM INT
+    env -u XSS_SLEEP_LOCK_FD i3lock "${args[@]}" {XSS_SLEEP_LOCK_FD}<&-
+    rc=$?
+    if (( rc != 0 )); then
+        env -u XSS_SLEEP_LOCK_FD i3lock "${fallback[@]}" {XSS_SLEEP_LOCK_FD}<&-
+        warn "$rc"
+    fi
+    exec {XSS_SLEEP_LOCK_FD}<&-                  # close ours: ready to sleep
+    while kill_i3lock -0; do sleep 0.5; done
+else
+    terminated=false
+    trap 'terminated=true; kill %% 2>/dev/null' TERM INT
+    i3lock -n "${args[@]}" &
+    wait $!
+    rc=$?
+    if (( rc != 0 )) && ! $terminated; then
+        i3lock -n "${fallback[@]}" &
+        warn "$rc"
+        wait $!
+    fi
+fi
+
+# post-lock
+[[ $was_paused == true ]] || dunstctl set-paused false 2>/dev/null

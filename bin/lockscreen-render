@@ -1,0 +1,82 @@
+#!/bin/bash
+# Build the lock screen image: one crop of the photo (original colors) per monitor,
+# placed at that monitor's offset on a canvas covering the whole X screen.
+# Usage: lockscreen-render [--force]
+# Design: ~/docs/lockscreen-design.md
+set -euo pipefail
+
+photo=${LOCKSCREEN_PHOTO:-$HOME/pics/darktable/2026_10_03_IMG_1545_0.jpg}
+cache=${LOCKSCREEN_CACHE:-$HOME/.cache/lockscreen}
+force=false
+[[ ${1:-} == --force ]] && force=true
+
+die() { echo "lockscreen-render: $*" >&2; exit 1; }
+
+# Monitors as lines "NAME WxH+X+Y".
+layout() {
+    if [[ -n ${LOCKSCREEN_LAYOUT:-} ]]; then
+        printf '%s\n' "$LOCKSCREEN_LAYOUT"
+        return
+    fi
+    # "0: +*DP-3 1920/480x1080/270+0+485  DP-3" -> "DP-3 1920x1080+0+485"
+    xrandr --listactivemonitors | sed -nE \
+        's#^ *[0-9]+: \S+ ([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+) +(\S+)$#\5 \1x\2+\3+\4#p'
+}
+
+[[ -r $photo ]] || die "photo not readable: $photo"
+monitors=$(layout)
+[[ -n $monitors ]] || die "no monitors found"
+
+out=$cache/lock.png
+stamp_file=$cache/lock.stamp
+# Frosted glass panel behind the clock, on the first monitor (where `lockscreen -S 1` draws it).
+# Keep in step with lockscreen's --time-pos x+w*0.22:y+h*0.25 (150px time, date, bar below).
+panel_version=2  # bump when the panel's look changes, so the stamp forces a re-render
+frost() { # $1 head width, $2 head height -> magick ops applied to that head's crop
+    local px=$(( $1 * 22 / 100 - 50 )) py=$(( $2 * 25 / 100 - 160 )) pw=560 ph=290 r=24
+    printf '%s\n' +gravity \
+        \( +clone -crop "${pw}x${ph}+${px}+${py}" +repage -alpha set -blur 0x18 -fill '#21252b' -colorize 15% \
+           \( -size "${pw}x${ph}" "gradient:rgba(255,255,255,0.10)-rgba(255,255,255,0)" \) -compose screen -composite \
+           \( -size "${pw}x${ph}" xc:none -fill white -draw "roundrectangle 0,0 $((pw-1)),$((ph-1)) $r,$r" \) \
+           -compose DstIn -composite \) \
+        -geometry "+${px}+${py}" -compose over -composite \
+        -fill none -stroke 'rgba(255,255,255,0.20)' -strokewidth 1.5 \
+        -draw "roundrectangle $px,$py $((px+pw-1)),$((py+ph-1)) $r,$r" +stroke
+}
+
+stamp=$(printf '%s\n%s\nuntinted\npanel %s\n%s\n' "$photo" "$(stat -c %Y "$photo")" "$panel_version" "$monitors")
+if ! $force && [[ -f $out && -f $stamp_file && $(<"$stamp_file") == "$stamp" ]]; then
+    echo "lockscreen: up to date"
+    exit 0
+fi
+
+# Canvas = bounding box of all monitors.
+cw=0 ch=0
+while read -r _ geo; do
+    [[ $geo =~ ^([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)$ ]] || die "bad geometry: $geo"
+    w=${BASH_REMATCH[1]} h=${BASH_REMATCH[2]} x=${BASH_REMATCH[3]} y=${BASH_REMATCH[4]}
+    (( x + w > cw )) && cw=$((x + w))
+    (( y + h > ch )) && ch=$((y + h))
+done <<<"$monitors"
+
+args=(-size "${cw}x${ch}" xc:black \( "$photo" -auto-orient -write mpr:src +delete \))
+first=true
+while read -r _ geo; do
+    [[ $geo =~ ^([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)$ ]]
+    w=${BASH_REMATCH[1]} h=${BASH_REMATCH[2]} x=${BASH_REMATCH[3]} y=${BASH_REMATCH[4]}
+    gravity=center
+    (( h > w )) && gravity=east   # portrait: keep the skyline on the right edge
+    panel=()
+    $first && mapfile -t panel < <(frost "$w" "$h")
+    first=false
+    args+=(\( mpr:src -resize "${w}x${h}^" -gravity "$gravity" -extent "${w}x${h}" "${panel[@]}" \)
+           -gravity northwest -compose over -geometry "+${x}+${y}" -composite)
+done <<<"$monitors"
+
+mkdir -p "$cache"
+tmp=$(mktemp "$cache/.lock.XXXXXX.png")
+trap 'rm -f "$tmp"' EXIT
+magick "${args[@]}" "$tmp" || die "magick failed"
+mv -f "$tmp" "$out"
+printf '%s' "$stamp" >"$stamp_file"
+echo "lockscreen: rendered ${cw}x${ch} -> $out"
