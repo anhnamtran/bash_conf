@@ -5,6 +5,8 @@ PRIMARY=$(echo "$CONNECTED" | grep "primary" | cut -f1 -d' ')
 SECONDARY=$(echo "$CONNECTED" | grep -v "primary" | cut -f1 -d' ')
 
 if ! pgrep i3lock > /dev/null 2>&1; then
-  i3-msg restart
-  betterlockscreen -u $HOME/pics/wallpapers/onedark.png
+  i3-msg restart   # i3's exec_always re-runs lockscreen-render for the new layout
+else
+  # locked: no i3 restart, so re-render here; the next lock gets the new layout
+  "$HOME/bin/lockscreen-render" >/dev/null 2>&1
 fi
