@@ -369,7 +369,7 @@ exec --no-startup-id /usr/bin/dex --autostart --search-paths $HOME/config/autost
 exec_always --no-startup-id autotiling
 exec_always --no-startup-id $HOME/.config/polybar/launcher.sh
 exec_always --no-startup-id nitrogen --restore
-exec_always --no-startup-id betterlockscreen -u "$HOME/pics/wallpapers/onedark.png"
+exec_always --no-startup-id $HOME/bin/lockscreen-render
 # map wacom tablet to monitor
 exec_always --no-startup-id $HOME/bin/xsetwacom.sh
 
@@ -382,7 +382,7 @@ exec --no-startup-id xset dpms 0 0 600
 # After 30 seconds (the second parameter), the screen is then locked
 exec --no-startup-id xset s 300 30
 # Triggers the screenlock
-exec --no-startup-id xss-lock -n "$HOME/bin/notify_lock" -l -- betterlockscreen --lock
+exec --no-startup-id xss-lock -n "$HOME/bin/notify_lock" -l -- $HOME/bin/lockscreen
 
 ################################################################################
 # Touchpad settings
