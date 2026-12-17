@@ -1,10 +1,7 @@
 #!/bin/bash
-dunstctl set-paused true
-
+# dunst pause/unpause lives in ~/bin/lockscreen (it waits for unlock; this script doesn't)
 if pgrep -x xss-lock > /dev/null 2>&1; then
   xset s activate
 else
-  betterlockscreen --lock
+  "$HOME/bin/lockscreen"
 fi
-
-dunstctl set-paused false
