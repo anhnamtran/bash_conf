@@ -11,18 +11,28 @@ image=$cache/lock.png
 
 [[ -f $image ]] || "$render" >/dev/null 2>&1
 
+# Clock position, shared with the renderer's glass panel (`lockscreen-render --clock X,Y`).
+# Only plain fractions are accepted; anything else keeps the defaults, so locking never breaks.
+clock_x=0.22 clock_y=0.25
+while IFS='=' read -r key val; do
+    case $key in
+        clock_x|clock_y) [[ $val =~ ^(0(\.[0-9]+)?|\.[0-9]+|1(\.0+)?)$ ]] && printf -v "$key" '%s' "$val" ;;
+    esac
+done < <("$render" --print-settings 2>/dev/null)
+pos="x+w*$clock_x:y+h*$clock_y"
+
 # i3lock-color 2.13.c.5 (source, not its man page): -S 0 = every screen, -S N = Nth xinerama
 # head counting from 1. Positions are absolute root coordinates, so each adds the head's x/y.
 args=(
     -S 1 --indicator
-    --bar-indicator --bar-pos="x+w*0.22:y+h*0.33" --bar-total-width=420 --bar-count=70
+    --bar-indicator --bar-pos="$pos+h*0.08" --bar-total-width=420 --bar-count=70
     --bar-max-height=24 --bar-step=4 --bar-base-width=2 --bar-direction=1 --bar-color=ffffff80
     --keyhl-color=ffffffff --bshl-color=e06c75ff
     --ringver-color=98c379ff --ringwrong-color=e06c75ff
     --clock --force-clock
-    --time-str=%H:%M --time-pos="x+w*0.22:y+h*0.25" --time-align=1
+    --time-str=%H:%M --time-pos="$pos" --time-align=1
     --time-font="Iosevka:style=Light" --time-size=150 --time-color=ffffffff
-    --date-str="%a · %B %d" --date-pos="x+w*0.22:y+h*0.30" --date-align=1
+    --date-str="%a · %B %d" --date-pos="$pos+h*0.05" --date-align=1
     --date-font="Iosevka:style=Regular" --date-size=28 --date-color=ffffffff
     --verif-text="" --wrong-text="" --noinput-text=""
     --pass-media-keys --pass-screen-keys --pass-volume-keys --pass-power-keys

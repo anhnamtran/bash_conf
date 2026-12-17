@@ -1,16 +1,70 @@
 #!/bin/bash
-# Build the lock screen image: one crop of the photo (original colors) per monitor,
-# placed at that monitor's offset on a canvas covering the whole X screen.
-# Usage: lockscreen-render [--force]
+# Build the lock screen image, like `betterlockscreen -u`: read a photo, process a copy (one crop
+# per monitor at its offset, glass panel behind the clock) and cache it. The photo is never modified.
+#
+# Usage: lockscreen-render [--force] [--gravity G] [--clock X,Y] [PHOTO]
+#        lockscreen-render --print-settings
+#   PHOTO        any image ImageMagick reads (first frame of animations; transparency -> #282c34)
+#   --gravity G  crop anchor: center north south east west northeast northwest southeast southwest
+#   --clock X,Y  clock/panel position as fractions (0-1) of the clock screen's width/height
+# Choices are saved to $LOCKSCREEN_CONFIG (~/.config/lockscreen/settings) after a successful
+# render, so a plain `lockscreen-render` (i3 exec_always, autorandr) keeps them.
 # Design: ~/docs/lockscreen-design.md
 set -euo pipefail
 
-photo=${LOCKSCREEN_PHOTO:-$HOME/pics/darktable/2026_10_03_IMG_1545_0.jpg}
 cache=${LOCKSCREEN_CACHE:-$HOME/.cache/lockscreen}
-force=false
-[[ ${1:-} == --force ]] && force=true
+config=${LOCKSCREEN_CONFIG:-$HOME/.config/lockscreen/settings}
 
 die() { echo "lockscreen-render: $*" >&2; exit 1; }
+warn() { echo "lockscreen-render: $*" >&2; }
+
+valid_fraction() { [[ $1 =~ ^(0(\.[0-9]+)?|\.[0-9]+|1(\.0+)?)$ ]]; }
+valid_gravity() { [[ $1 =~ ^(center|north|south|east|west|northeast|northwest|southeast|southwest)$ ]]; }
+
+# Defaults: the harbour photo as first set up (east keeps the towers on the portrait monitor).
+photo=$HOME/pics/darktable/2026_10_03_IMG_1545_0.jpg gravity=east clock_x=0.22 clock_y=0.25
+
+# Settings file: plain key=value lines, parsed (never sourced); bad lines are ignored.
+if [[ -f $config ]]; then
+    while IFS= read -r line || [[ -n $line ]]; do
+        key=${line%%=*} val=${line#*=}
+        case $key in
+            photo)   [[ -n $val ]] && photo=$val ;;
+            gravity) if valid_gravity "$val"; then gravity=$val; else warn "ignoring gravity=$val"; fi ;;
+            clock_x) if valid_fraction "$val"; then clock_x=$val; else warn "ignoring clock_x=$val"; fi ;;
+            clock_y) if valid_fraction "$val"; then clock_y=$val; else warn "ignoring clock_y=$val"; fi ;;
+            *)       [[ -n $line ]] && warn "ignoring settings line: $line" ;;
+        esac
+    done <"$config"
+fi
+[[ -n ${LOCKSCREEN_PHOTO:-} ]] && photo=$LOCKSCREEN_PHOTO
+
+force=false changed=false gravity_given=false new_photo=
+while (( $# )); do
+    case $1 in
+        --force) force=true ;;
+        --print-settings)
+            printf 'photo=%s\ngravity=%s\nclock_x=%s\nclock_y=%s\n' "$photo" "$gravity" "$clock_x" "$clock_y"
+            exit 0 ;;
+        --gravity)
+            valid_gravity "${2:-}" || die "unknown gravity: ${2:-} (center north south east west northeast northwest southeast southwest)"
+            gravity=$2 gravity_given=true changed=true; shift ;;
+        --clock)
+            cx=${2:-} cx=${cx%%,*} cy=${2:-} cy=${cy#*,}   # split before validating: valid_fraction clobbers BASH_REMATCH
+            if [[ ${2:-} != *,* ]] || ! valid_fraction "$cx" || ! valid_fraction "$cy"; then
+                die "--clock wants X,Y fractions between 0 and 1, e.g. 0.22,0.25"
+            fi
+            clock_x=$cx clock_y=$cy changed=true; shift ;;
+        -*) die "unknown option: $1" ;;
+        *)  new_photo=$1 ;;
+    esac
+    shift
+done
+if [[ -n $new_photo ]]; then
+    photo=$(realpath -e -- "$new_photo" 2>/dev/null) || die "photo not found: $new_photo"
+    $gravity_given || gravity=center   # the saved anchor belonged to the previous photo
+    changed=true
+fi
 
 # Monitors as lines "NAME WxH+X+Y".
 layout() {
@@ -24,16 +78,23 @@ layout() {
 }
 
 [[ -r $photo ]] || die "photo not readable: $photo"
+magick identify -- "${photo}[0]" >/dev/null 2>&1 || die "not an image ImageMagick can read: $photo"
 monitors=$(layout)
 [[ -n $monitors ]] || die "no monitors found"
 
 out=$cache/lock.png
 stamp_file=$cache/lock.stamp
 # Frosted glass panel behind the clock, on the first monitor (where `lockscreen -S 1` draws it).
-# Keep in step with lockscreen's --time-pos x+w*0.22:y+h*0.25 (150px time, date, bar below).
+# lockscreen puts the time at x+w*clock_x : y+h*clock_y (150px text; date and bar below), so the
+# panel starts 50px left of and 160px above that point. Clamped to stay on screen.
 panel_version=2  # bump when the panel's look changes, so the stamp forces a re-render
 frost() { # $1 head width, $2 head height -> magick ops applied to that head's crop
-    local px=$(( $1 * 22 / 100 - 50 )) py=$(( $2 * 25 / 100 - 160 )) pw=560 ph=290 r=24
+    local pw=560 ph=290 r=24 px py
+    read -r px py < <(awk -v w="$1" -v h="$2" -v x="$clock_x" -v y="$clock_y" -v pw=560 -v ph=290 'BEGIN {
+        px = int(w * x) - 50; py = int(h * y) - 160
+        if (px > w - pw) px = w - pw; if (py > h - ph) py = h - ph
+        if (px < 0) px = 0; if (py < 0) py = 0
+        print px, py }')
     printf '%s\n' +gravity \
         \( +clone -crop "${pw}x${ph}+${px}+${py}" +repage -alpha set -blur 0x18 -fill '#21252b' -colorize 15% \
            \( -size "${pw}x${ph}" "gradient:rgba(255,255,255,0.10)-rgba(255,255,255,0)" \) -compose screen -composite \
@@ -44,7 +105,8 @@ frost() { # $1 head width, $2 head height -> magick ops applied to that head's c
         -draw "roundrectangle $px,$py $((px+pw-1)),$((py+ph-1)) $r,$r" +stroke
 }
 
-stamp=$(printf '%s\n%s\nuntinted\npanel %s\n%s\n' "$photo" "$(stat -c %Y "$photo")" "$panel_version" "$monitors")
+stamp=$(printf '%s\n%s\nuntinted\npanel %s\ngravity %s\nclock %s,%s\n%s\n' "$photo" "$(stat -c %Y "$photo")" \
+    "$panel_version" "$gravity" "$clock_x" "$clock_y" "$monitors")
 if ! $force && [[ -f $out && -f $stamp_file && $(<"$stamp_file") == "$stamp" ]]; then
     echo "lockscreen: up to date"
     exit 0
@@ -59,13 +121,11 @@ while read -r _ geo; do
     (( y + h > ch )) && ch=$((y + h))
 done <<<"$monitors"
 
-args=(-size "${cw}x${ch}" xc:black \( "$photo" -auto-orient -write mpr:src +delete \))
+args=(-size "${cw}x${ch}" xc:black \( "${photo}[0]" -auto-orient -background '#282c34' -alpha remove -alpha off -write mpr:src +delete \))
 first=true
 while read -r _ geo; do
     [[ $geo =~ ^([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)$ ]]
     w=${BASH_REMATCH[1]} h=${BASH_REMATCH[2]} x=${BASH_REMATCH[3]} y=${BASH_REMATCH[4]}
-    gravity=center
-    (( h > w )) && gravity=east   # portrait: keep the skyline on the right edge
     panel=()
     $first && mapfile -t panel < <(frost "$w" "$h")
     first=false
@@ -76,7 +136,12 @@ done <<<"$monitors"
 mkdir -p "$cache"
 tmp=$(mktemp "$cache/.lock.XXXXXX.png")
 trap 'rm -f "$tmp"' EXIT
-magick "${args[@]}" "$tmp" || die "magick failed"
+magick "${args[@]}" -depth 8 "$tmp" || die "magick failed"
 mv -f "$tmp" "$out"
 printf '%s' "$stamp" >"$stamp_file"
+if $changed; then   # remember the choices only once they rendered
+    mkdir -p "$(dirname "$config")"
+    printf 'photo=%s\ngravity=%s\nclock_x=%s\nclock_y=%s\n' "$photo" "$gravity" "$clock_x" "$clock_y" >"$config.tmp"
+    mv -f "$config.tmp" "$config"
+fi
 echo "lockscreen: rendered ${cw}x${ch} -> $out"
