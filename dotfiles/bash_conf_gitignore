@@ -23,7 +23,11 @@
 .cache/
 .cargo/
 .cfg/
+.claude.json
+.claude.json.backup
+.claude/
 .cmake/
+.codex/
 .conda/
 .condarc
 .config
@@ -32,13 +36,16 @@
 .configs_backup/
 .cups/
 .dart-tool/
+.dartServer/
 .dbus/
 .dircolors
 .dmrc
 .dotnet/
+.ente/
 .fehbg
 .fltk/
 .flutter
+.fonts/
 .gconf/
 .gimp-2.8/
 .git
@@ -71,13 +78,18 @@
 .nanorc
 .newsboat/
 .nmcli-history
+.npm-global/
 .npm/
+.npmrc
 .nuget/
 .nv/
 .nvidia-settings-rc
+.openclaw/
 .oracle_jre_usage/
+.parallel/
 .pdfstudioviewer2022/
 .phoronix-test-suite/
+.pkg-cache/
 .pki/
 .process_monitoring.conf
 .profile
@@ -107,6 +119,7 @@
 .tmux/
 .tmux/plugins/
 .tridactylrc
+.u2net/
 .var/
 .veracrypt*
 .vim
@@ -171,11 +184,14 @@ bin/op
 bin/sp
 bin/spicetify
 bundle/
+claude/
 code/
 config/1Password/
 config/BraveSoftware/
+config/Claude/
 config/Code\ Industry/
 config/Deezer/
+config/DisplayCAL/
 config/Electron/
 config/Foundry\ Virtual\ Tabletop/
 config/GIMP/
@@ -204,6 +220,7 @@ config/discord/
 config/easyeffects/db/
 config/easyeffectsrc
 config/ente/
+config/evince/
 config/flutter
 config/fontforge/
 config/gthumb/
@@ -216,9 +233,11 @@ config/jj/workspaces/
 config/kactivitymanagerdrc
 config/kde.org/
 config/kdeconnect/
+config/kdeglobals
 config/kglobalshortcutsrc
 config/lazygit/state.yml
 config/libreoffice/
+config/lsfg-vk/
 config/lsp-plugins/
 config/manuskript/
 config/mgba/
@@ -235,6 +254,7 @@ config/nvim/spell/
 config/obs-studio/
 config/obsdian-html
 config/op/
+config/pacman/hooks/
 config/pacman/hooks/reboot-recommended.sh
 config/pacman/hooks/zz-reboot-recommended.hook
 config/pavucontrol.ini
@@ -261,6 +281,7 @@ music/
 node_modules/
 obsidian/
 opt/
+photography/
 pics/
 snap/
 videos/
