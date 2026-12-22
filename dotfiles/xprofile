@@ -1,1 +1,4 @@
 # QT_QPA_PLATFORMTHEME is set to qt5ct:qt6ct in /etc/environment
+
+# Qt Quick (QML) apps draw through the widget style (Kvantum) so they match widget apps
+export QT_QUICK_CONTROLS_STYLE=org.kde.desktop
