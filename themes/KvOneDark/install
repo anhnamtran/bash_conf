@@ -1,0 +1,38 @@
+#!/bin/bash
+# Install hook for KvOneDark, run by ../../configure (configure_INSTALL_THEMES)
+# after this theme is linked. Safe to re-run.
+#   usage: install [ROOT]   (ROOT defaults to $HOME)
+#
+# Kvantum and qt5ct/qt6ct need nothing here: their links are tracked in
+# config/Kvantum/KvOneDark and config/qt?ct/colors/KvOneDark.conf.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=${1:-$HOME}
+scheme="$here/KvOneDark.colors"
+
+# KDE colour-scheme picker
+mkdir -p "$root/.local/share/color-schemes"
+ln -sfn "$scheme" "$root/.local/share/color-schemes/KvOneDark.colors"
+
+# kdeglobals is written by KDE apps too, so merge keys in instead of replacing it.
+if ! command -v kwriteconfig6 >/dev/null; then
+  echo "KvOneDark: kwriteconfig6 (kconfig) not found, skipping kdeglobals" >&2
+  exit 0
+fi
+kdeglobals="$root/.config/kdeglobals"
+mkdir -p "$root/.config"
+
+group=""
+while IFS= read -r line || [ -n "$line" ]; do
+  case $line in
+    \[*\]) group=${line#[}; group=${group%]} ;;
+    *=*)   kwriteconfig6 --file "$kdeglobals" --group "$group" \
+             --key "${line%%=*}" "${line#*=}" ;;
+  esac
+done < "$scheme"
+
+# Kirigami/qqc2 icon lookup, and the QStyle that org.kde.desktop loads in
+# QGuiApplication-only QML apps (otherwise Fusion).
+kwriteconfig6 --file "$kdeglobals" --group Icons --key Theme OneDark
+kwriteconfig6 --file "$kdeglobals" --group KDE --key widgetStyle kvantum
