@@ -75,6 +75,16 @@ configs() {
   git --git-dir="${CONFIGS["GIT_DIR"]}" --work-tree="${CONFIGS["ROOT"]}" "$@"
 }
 
+# Run an optional, executable "install" script inside a tracked directory
+# (e.g. a theme) for setup that plain symlinks can't do. It gets ROOT as $1.
+run_install_hook() {
+  local dir="$1"
+  if [ -x "$dir/install" ]; then
+    echo "Running install hook for ${dir##*/}."
+    "$dir/install" "${CONFIGS["ROOT"]}" || err "Install hook failed: $dir/install"
+  fi
+}
+
 show_vars() {
   for var in "${!CONFIGS[@]}"; do
     echo "CONFIGS_$var=\"${CONFIGS[$var]}\""
@@ -163,6 +173,7 @@ configure_INSTALL_THEMES() {
     local theme="${path##*/}"
     backup "$DST_DIR/$theme" "$BACKUP_DIR/$theme"
     ln -s "$SRC_DIR/$theme" "$DST_DIR/$theme"
+    run_install_hook "$path"
   done
 }
 
